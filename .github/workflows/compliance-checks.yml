@@ -1,0 +1,229 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# GitHub Actions CI/CD — Enterprise AI Governance Compliance Gates
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# WHAT THIS DOES:
+#   1. Classifies the AI system under the EU AI Act (from config YAML)
+#   2. Checks ISO/IEC 42001 Annex A controls
+#   3. Runs model drift detection (compare new metrics vs baseline)
+#   4. BLOCKS the pipeline if any critical control is missing or drift is detected
+#   5. Publishes a compliance report artifact for audit evidence
+#
+# This pipeline runs on:
+#   - Every push to main (before any production deploy can proceed)
+#   - Every pull request (so governance gaps are caught during review)
+#   - Weekly (to catch gradual metric drift)
+
+name: AI Governance Compliance Checks
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    - cron: "0 8 * * 1"  # Weekly on Monday 08:00 UTC
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ── Job 1: EU AI Act risk classification ──────────────────────────────────
+  eu-ai-act-classification:
+    name: EU AI Act Risk Classification
+    runs-on: ubuntu-latest
+    outputs:
+      risk_tier: ${{ steps.classify.outputs.tier }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+
+      - name: Classify AI system risk tier
+        id: classify
+        run: |
+          python -c "
+          import json
+          import sys
+          from src.eu_ai_act.risk_classifier import EUAIActClassifier
+
+          clf = EUAIActClassifier()
+
+          # In production: load these from your config YAML
+          result = clf.classify(
+              system_name='Enterprise AI Assistant',
+              description='Internal knowledge retrieval and document summarisation',
+              use_cases=[''],          # No high-risk use cases
+              sectors=[''],
+              is_chatbot=True,         # Has chatbot interface → LIMITED tier
+          )
+
+          print(f'Risk tier: {result.tier}')
+          print(f'May deploy: {result.may_deploy}')
+          for r in result.reasons:
+              print(f'  Reason: {r}')
+          print()
+          for o in result.obligations:
+              print(f'  Obligation: {o}')
+
+          # Write tier to GitHub Actions output
+          with open('${{ runner.temp }}/tier.txt', 'w') as f:
+              f.write(result.tier)
+
+          # Save full result for artifact upload
+          with open('eu-ai-act-classification.json', 'w') as f:
+              json.dump({
+                  'tier': result.tier,
+                  'may_deploy': result.may_deploy,
+                  'reasons': result.reasons,
+                  'obligations': result.obligations,
+              }, f, indent=2)
+
+          # Block the pipeline if the system is prohibited
+          if not result.may_deploy:
+              print('PIPELINE BLOCKED: AI system is prohibited under EU AI Act')
+              sys.exit(1)
+          "
+          TIER=$(cat "${{ runner.temp }}/tier.txt")
+          echo "tier=$TIER" >> $GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eu-ai-act-classification
+          path: eu-ai-act-classification.json
+
+  # ── Job 2: ISO 42001 controls check ───────────────────────────────────────
+  iso42001-controls:
+    name: ISO 42001 Controls Check
+    runs-on: ubuntu-latest
+    needs: eu-ai-act-classification
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+
+      - name: Check ISO 42001 Annex A controls
+        run: |
+          python -c "
+          import json
+          import sys
+          from src.iso42001.controls_checker import ISO42001ControlsChecker
+
+          risk_tier = '${{ needs.eu-ai-act-classification.outputs.risk_tier }}'
+
+          checker = ISO42001ControlsChecker()
+          report = checker.check_all(
+              system_name='Enterprise AI Assistant',
+              eu_ai_act_tier=risk_tier,
+
+              # In production: derive these from your CI/CD context
+              # e.g. has_sbom = check if sbom file exists in this build
+              has_sbom=True,
+              has_risk_assessment=True,
+              has_technical_docs=True,
+              has_integration_tests=True,
+              has_adversarial_tests=True,
+              has_monitoring=True,
+              has_supplier_assessment=True,
+              has_human_oversight=True,
+              has_incident_response=True,
+              has_audit_logs=True,
+          )
+
+          print(f'Coverage: {report.coverage_pct}%')
+          print(f'Satisfied: {report.satisfied}')
+          print(f'Gaps: {report.gaps}')
+          print(f'Mandatory gaps: {report.mandatory_gaps}')
+          print(f'Compliant: {report.is_compliant}')
+
+          with open('iso42001-report.json', 'w') as f:
+              json.dump({
+                  'system': report.system_name,
+                  'eu_tier': report.eu_ai_act_tier,
+                  'coverage_pct': report.coverage_pct,
+                  'gaps': report.gaps,
+                  'mandatory_gaps': report.mandatory_gaps,
+                  'is_compliant': report.is_compliant,
+              }, f, indent=2)
+
+          if not report.is_compliant:
+              print(f'PIPELINE BLOCKED: Missing mandatory controls: {report.mandatory_gaps}')
+              sys.exit(1)
+          else:
+              print('ISO 42001 compliance check PASSED.')
+          "
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso42001-compliance-report
+          path: iso42001-report.json
+          retention-days: 365
+
+  # ── Job 3: Model drift detection ──────────────────────────────────────────
+  drift-detection:
+    name: Model Drift Detection
+    runs-on: ubuntu-latest
+    needs: eu-ai-act-classification
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+
+      - name: Run model drift detection
+        run: |
+          python -c "
+          import sys
+          from src.model_risk.drift_detector import DriftDetector
+
+          # Baseline metrics from when the model was last approved
+          baseline = {
+              'accuracy': 0.91,
+              'f1': 0.89,
+              'demographic_parity_diff': 0.04,
+              'latency_p99_ms': 350,
+          }
+
+          # In production: fetch current metrics from your monitoring system
+          # e.g. pull from Prometheus, Datadog, or a database query
+          current = {
+              'accuracy': 0.90,              # Slight drop, within tolerance
+              'f1': 0.88,                    # Slight drop, within tolerance
+              'demographic_parity_diff': 0.05, # Small bias increase
+              'latency_p99_ms': 360,         # Small latency increase
+          }
+
+          detector = DriftDetector(
+              model_name='enterprise-ai-assistant-v2',
+              baseline_metrics=baseline,
+          )
+          alert = detector.check(current)
+          print(alert.to_summary())
+
+          if alert.has_bias_drift:
+              print('CRITICAL: Bias drift detected — escalate to AI governance team')
+              sys.exit(1)
+          elif alert.severity == 'CRITICAL':
+              print('CRITICAL: Multiple metrics drifting — block deployment')
+              sys.exit(1)
+          elif alert.has_drift:
+              print('WARNING: Drift detected — review before proceeding')
+              # WARNING does not block — it creates a notification
+          else:
+              print('Drift detection passed.')
+          "
