@@ -1,0 +1,34 @@
+# Registry entry: Enterprise AI Assistant   (DEMO EXAMPLE)
+
+system_name: Enterprise AI Assistant
+owner: IT Platform team
+description: Internal knowledge retrieval and document summarisation chatbot.
+
+# "other:" means "this tag is not on the EU AI Act lists". It is not a mistake.
+use_cases: ["other:document-summarisation"]
+sectors: ["other:internal-operations"]
+
+processes_biometrics: false
+targets_minors: false
+is_chatbot: true          # chatbots are LIMITED risk: users must be told it is AI
+is_general_purpose: false
+
+evidence:
+  has_sbom: evidence/enterprise-ai-assistant/sbom.md
+  has_risk_assessment: evidence/enterprise-ai-assistant/risk-assessment.md
+  has_technical_docs: evidence/enterprise-ai-assistant/technical-docs.md
+  has_integration_tests: evidence/enterprise-ai-assistant/integration-tests.md
+  has_adversarial_tests: evidence/enterprise-ai-assistant/adversarial-tests.md
+  has_monitoring: evidence/enterprise-ai-assistant/monitoring.md
+  has_supplier_assessment: evidence/enterprise-ai-assistant/supplier-assessment.md
+  has_human_oversight: evidence/enterprise-ai-assistant/human-oversight.md
+  has_incident_response: evidence/enterprise-ai-assistant/incident-response.md
+  has_audit_logs: evidence/enterprise-ai-assistant/audit-logs.md
+
+drift:
+  baseline_metrics:
+    accuracy: 0.91
+    f1: 0.89
+    demographic_parity_diff: 0.04
+    latency_p99_ms: 350
+  current_metrics_file: metrics/enterprise-ai-assistant-current.json

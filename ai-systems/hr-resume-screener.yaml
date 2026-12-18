@@ -1,0 +1,39 @@
+# Registry entry: HR Resume Screening Tool   (DEMO EXAMPLE)
+# One file = one AI system. See ai-systems/_template.yaml.example for all fields.
+
+system_name: HR Resume Screening Tool
+owner: People Analytics team
+description: Ranks job candidates by comparing resume text with the job description.
+
+# What the system is used FOR. "employment-screening" is on the EU AI Act
+# Annex III high-risk list, so this system will be classified HIGH risk.
+use_cases: [employment-screening]
+sectors: [employment]
+
+processes_biometrics: false
+targets_minors: false
+is_chatbot: false
+is_general_purpose: false
+
+# PROOF for each ISO 42001 control: a path to a real file in this repo.
+# has_incident_response is left out on purpose, so the demo shows a WARN.
+evidence:
+  has_sbom: evidence/hr-resume-screener/sbom.md
+  has_risk_assessment: evidence/hr-resume-screener/risk-assessment.md
+  has_technical_docs: evidence/hr-resume-screener/technical-docs.md
+  has_integration_tests: evidence/hr-resume-screener/integration-tests.md
+  has_adversarial_tests: evidence/hr-resume-screener/adversarial-tests.md
+  has_monitoring: evidence/hr-resume-screener/monitoring.md
+  has_supplier_assessment: evidence/hr-resume-screener/supplier-assessment.md
+  has_human_oversight: evidence/hr-resume-screener/human-oversight.md
+  has_audit_logs: evidence/hr-resume-screener/audit-logs.md
+
+# Production monitoring. The baseline is from the day the model was approved.
+# A monitoring job should refresh the "current" file (for example every day).
+drift:
+  baseline_metrics:
+    accuracy: 0.88
+    f1: 0.86
+    demographic_parity_diff: 0.03
+    latency_p99_ms: 400
+  current_metrics_file: metrics/hr-resume-screener-current.json

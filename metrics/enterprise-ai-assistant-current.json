@@ -1,0 +1,6 @@
+{
+  "accuracy": 0.9,
+  "f1": 0.88,
+  "demographic_parity_diff": 0.05,
+  "latency_p99_ms": 360
+}

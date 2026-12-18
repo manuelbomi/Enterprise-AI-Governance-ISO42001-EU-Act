@@ -68,7 +68,7 @@ DEFAULT_DRIFT_THRESHOLDS: Dict[str, float] = {
     # Operational metrics
     "latency_p99_ms": 0.20,    # 20% increase triggers alert
     "error_rate": 0.03,        # 3 percentage point increase
-    "refusal_rate_drop": 0.02, # 2 percentage point drop in safety refusals
+    "refusal_rate": 0.02,      # 2 percentage point drop in safety refusals
 }
 
 # Metrics where an INCREASE is bad (bias gets worse, latency goes up)
@@ -80,6 +80,17 @@ INCREASE_IS_DRIFT = {
 DECREASE_IS_DRIFT = {
     "accuracy", "f1", "precision", "recall", "auc_roc",
     "disparate_impact_ratio", "refusal_rate",
+}
+
+# Some thresholds are a FRACTION of the baseline ("accuracy may fall by 5%"),
+# and some are an ABSOLUTE amount ("bias may rise by 0.05 points").
+# This set lists the absolute ones. All other metrics use the fraction rule.
+#
+# Why it matters: a bias metric with a baseline of 0.04 would otherwise get
+# a tiny allowance of 0.04 x 0.05 = 0.002, and ordinary noise would raise alarms.
+ABSOLUTE_THRESHOLD_METRICS = {
+    "demographic_parity_diff", "equal_opportunity_diff", "disparate_impact_ratio",
+    "error_rate", "refusal_rate",
 }
 
 
@@ -206,11 +217,17 @@ class DriftDetector:
             threshold = self.thresholds.get(metric_name, 0.05)
             is_bias = metric_name in BIAS_METRICS
 
+            # How far may the metric move before we call it drift?
+            if metric_name in ABSOLUTE_THRESHOLD_METRICS:
+                allowed_change = threshold                    # e.g. 0.05 points
+            else:
+                allowed_change = abs(baseline_value) * threshold  # e.g. 5% of baseline
+
             # Determine if drift occurred based on direction
             drifted_flag = False
-            if metric_name in INCREASE_IS_DRIFT and change > baseline_value * threshold:
+            if metric_name in INCREASE_IS_DRIFT and change > allowed_change:
                 drifted_flag = True
-            elif metric_name in DECREASE_IS_DRIFT and change < -(baseline_value * threshold):
+            elif metric_name in DECREASE_IS_DRIFT and change < -allowed_change:
                 drifted_flag = True
 
             if drifted_flag:
@@ -220,7 +237,7 @@ class DriftDetector:
                     current_value=current_value,
                     change=round(change, 4),
                     change_pct=round(change_pct, 2),
-                    threshold_exceeded=round(abs(change) - baseline_value * threshold, 4),
+                    threshold_exceeded=round(abs(change) - allowed_change, 4),
                     is_bias_metric=is_bias,
                 )
                 drifted.append(dm)

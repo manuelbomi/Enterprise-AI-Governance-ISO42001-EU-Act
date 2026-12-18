@@ -1,0 +1,46 @@
+# TEMPLATE - copy this file to  ai-systems/<your-system>.yaml  and fill it in.
+# (Files that do not end in .yaml or .yml are ignored by the checks.)
+
+system_name: My AI System            # must be unique
+owner: Team or person responsible    # who answers if there is a problem
+description: One sentence about what the system does.
+
+# What is the system used FOR? Use known tags where they fit, for example:
+#   employment-screening, credit-scoring, student-assessment, border-control,
+#   biometric-identification, safety-critical-systems, crime-prediction ...
+#   (full list: HIGH_RISK_USE_CASES in src/eu_ai_act/risk_classifier.py)
+# Banned practices (system will FAIL): social-scoring, subliminal-manipulation ...
+# Not on any list? Write it as  "other:your-tag".
+use_cases: []
+
+# Industry area. Known tags: employment, education, credit, insurance,
+# social-benefits, law-enforcement, border-control, justice, healthcare,
+# critical-infrastructure.  Otherwise use "other:your-tag".
+sectors: []
+
+processes_biometrics: false
+targets_minors: false
+is_chatbot: false
+is_general_purpose: false
+
+# Evidence: one file or folder per ISO 42001 control.
+# The path is relative to the repo root. If the file does not exist, the
+# control counts as a GAP. Leave a line out if you have no evidence yet.
+evidence:
+  has_sbom:                 # A.4.2    software/data resources
+  has_risk_assessment:      # A.6.1    risk assessment
+  has_technical_docs:       # A.6.2.7  technical documentation
+  has_integration_tests:    # A.8.3    integration testing
+  has_adversarial_tests:    # A.9.3    adversarial testing
+  has_monitoring:           # A.9.4    operational monitoring
+  has_supplier_assessment:  # A.10.1   third-party providers
+  has_human_oversight:      # A.6.1.3  human oversight
+  has_incident_response:    # A.12.1   incident management
+  has_audit_logs:           # A.6.2.5  audit trail
+
+# Optional but strongly advised for HIGH-risk systems.
+# drift:
+#   baseline_metrics:
+#     accuracy: 0.90
+#     demographic_parity_diff: 0.03
+#   current_metrics_file: metrics/my-ai-system-current.json
