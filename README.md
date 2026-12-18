@@ -18,12 +18,12 @@ compliance checks, risk assessments, and audit reports required by:
 ## Why AI governance?
 
 Governance is not about slowing down AI — it is about making sure your AI keeps
-working the way you intend, and that you can prove it to regulators and customers.
+working the way you intend, and that you/your company can prove it to regulators and customers.
 
 > "80% of enterprise AI initiatives fail to deliver value." — Gartner, 2024
 
 The failure is almost never the model. It is governance gaps:
-- No one knows which model version is in production
+- No one knows which model version is in productin
 - Nobody is tracking whether the model is drifting over time
 - Risk was never formally assessed before deployment
 - No audit trail exists when something goes wrong
