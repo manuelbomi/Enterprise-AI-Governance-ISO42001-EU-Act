@@ -28,7 +28,7 @@ The failure is almost never the model. It is governance gaps:
 - Risk was never formally assessed before deployment
 - No audit trail exists when something goes wrong
 
-This framework addresses all of that in code.
+This framework addresses all of that in code (basically Python and .yaml)
 
 ---
 
